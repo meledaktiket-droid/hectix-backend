@@ -67,7 +67,7 @@ func (h *handlers) scannerLookupEticket(w http.ResponseWriter, r *http.Request) 
 	if code == "" {
 		httpx.JSON(w, http.StatusBadRequest, map[string]any{
 			"result": "INVALID_CODE",
-			"error":  "Kode e-ticket wajib diisi",
+			"error":  "Kode e-tiket wajib diisi",
 		})
 		return
 	}
@@ -94,7 +94,7 @@ func (h *handlers) scannerLookupEticket(w http.ResponseWriter, r *http.Request) 
 	if errors.Is(err, pgx.ErrNoRows) {
 		httpx.JSON(w, http.StatusNotFound, map[string]any{
 			"result": "ORDER_NOT_FOUND",
-			"error":  "E-ticket tidak ditemukan",
+			"error":  "E-tiket tidak ditemukan",
 		})
 		return
 	}
@@ -294,12 +294,12 @@ func (h *handlers) scannerRedeem(w http.ResponseWriter, r *http.Request) {
 
 			if mode == "LINKED" {
 				if len(item.PhysicalCodes) != item.Quantity {
-					return fmt.Errorf("Jumlah kode gelang fisik (%d) harus sama dengan quantity yang ditukar (%d)", len(item.PhysicalCodes), item.Quantity)
+					return fmt.Errorf("Jumlah kode tiket fisik (%d) harus sama dengan jumlah tiket yang ditukar (%d)", len(item.PhysicalCodes), item.Quantity)
 				}
 				for _, rawCode := range item.PhysicalCodes {
 					pCode := strings.TrimSpace(rawCode)
 					if pCode == "" {
-						return errors.New("Kode gelang fisik tidak boleh kosong")
+						return errors.New("Kode tiket fisik tidak boleh kosong")
 					}
 					var (
 						ptID, ptValidity, ptAssignment string
@@ -311,13 +311,13 @@ func (h *handlers) scannerRedeem(w http.ResponseWriter, r *http.Request) {
 						where code = $1 and event_id = $2
 						for update`, pCode, eventID).Scan(&ptID, &ptValidity, &ptAssignment, &sessionIDs)
 					if errors.Is(err, pgx.ErrNoRows) {
-						return fmt.Errorf("Kode gelang fisik %s tidak ditemukan di event ini", pCode)
+						return fmt.Errorf("Kode tiket fisik %s tidak ditemukan di acara ini", pCode)
 					}
 					if err != nil {
 						return err
 					}
 					if ptValidity != "STOCK" {
-						return fmt.Errorf("Gelang fisik %s sudah aktif / pernah digunakan", pCode)
+						return fmt.Errorf("Tiket fisik %s sudah aktif atau pernah digunakan", pCode)
 					}
 
 					now := time.Now().UTC()
@@ -365,7 +365,7 @@ func (h *handlers) scannerRedeem(w http.ResponseWriter, r *http.Request) {
 
 		respPayload = map[string]any{
 			"result":           "REDEEM_OK",
-			"message":          "Penukaran e-ticket berhasil",
+			"message":          "Penukaran e-tiket berhasil",
 			"orderId":          orderID,
 			"redeemedCount":    totalRedeemedNow,
 			"activatedTickets": activatedCodes,
@@ -454,13 +454,13 @@ func (h *handlers) scannerOTS(w http.ResponseWriter, r *http.Request) {
 				where code = $1 and event_id = $2
 				for update`, pCode, eventID).Scan(&ptID, &ptValidity, &ptAssignment, &sessionIDs)
 			if errors.Is(err, pgx.ErrNoRows) {
-				return fmt.Errorf("Kode gelang fisik %s tidak ditemukan di event ini", pCode)
+				return fmt.Errorf("Kode tiket fisik %s tidak ditemukan di acara ini", pCode)
 			}
 			if err != nil {
 				return err
 			}
 			if ptValidity != "STOCK" {
-				return fmt.Errorf("Gelang fisik %s sudah aktif / pernah digunakan", pCode)
+				return fmt.Errorf("Tiket fisik %s sudah aktif atau pernah digunakan", pCode)
 			}
 
 			if _, err := tx.Exec(ctx, `

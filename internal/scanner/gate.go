@@ -140,7 +140,7 @@ func (h *handlers) scannerGateIn(w http.ResponseWriter, r *http.Request) {
 			&ptSessionIDs,
 		)
 		if errors.Is(err, pgx.ErrNoRows) {
-			return errors.New("Gelang fisik tidak ditemukan untuk event ini")
+			return errors.New("Tiket fisik tidak ditemukan untuk acara ini")
 		}
 		if err != nil {
 			return err
@@ -150,10 +150,10 @@ func (h *handlers) scannerGateIn(w http.ResponseWriter, r *http.Request) {
 		}
 
 		if ptValidity == "STOCK" {
-			return errors.New("Gelang fisik belum diaktivasi / belum ditukarkan (Status: STOCK)")
+			return errors.New("Tiket fisik belum diaktivasi atau belum ditukarkan")
 		}
 		if ptValidity != "ACTIVE" {
-			return fmt.Errorf("Gelang fisik tidak valid (Status: %s)", ptValidity)
+			return fmt.Errorf("Tiket fisik tidak valid (status: %s)", ptValidity)
 		}
 
 		reqSessionID := strings.TrimSpace(body.SessionID)
@@ -358,7 +358,7 @@ func (h *handlers) scannerGateOut(w http.ResponseWriter, r *http.Request) {
 			&ptSessionIDs,
 		)
 		if errors.Is(err, pgx.ErrNoRows) {
-			return errors.New("Gelang fisik tidak ditemukan untuk event ini")
+			return errors.New("Tiket fisik tidak ditemukan untuk acara ini")
 		}
 		if err != nil {
 			return err

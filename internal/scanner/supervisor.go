@@ -94,7 +94,7 @@ func (h *handlers) scannerReplaceWristband(w http.ResponseWriter, r *http.Reques
 	if oldCode == newCode {
 		httpx.JSON(w, http.StatusBadRequest, map[string]any{
 			"result": "INVALID_PARAMS",
-			"error":  "Kode gelang baru tidak boleh sama dengan kode lama",
+			"error":  "Kode tiket fisik baru tidak boleh sama dengan kode lama",
 		})
 		return
 	}
@@ -106,7 +106,7 @@ func (h *handlers) scannerReplaceWristband(w http.ResponseWriter, r *http.Reques
 	if c.role == "volunteer" {
 		httpx.JSON(w, http.StatusForbidden, map[string]any{
 			"result": "FORBIDDEN",
-			"error":  "Hanya Supervisor / Admin yang memiliki izin mengganti gelang",
+			"error":  "Hanya supervisor atau admin yang boleh mengganti tiket fisik",
 		})
 		return
 	}
@@ -139,7 +139,7 @@ func (h *handlers) scannerReplaceWristband(w http.ResponseWriter, r *http.Reques
 			&oldOrderID, &oldOrderItemID, &oldOTSRef,
 		)
 		if errors.Is(err, pgx.ErrNoRows) {
-			return fmt.Errorf("Gelang lama %s tidak ditemukan di acara ini", oldCode)
+			return fmt.Errorf("Tiket fisik lama %s tidak ditemukan di acara ini", oldCode)
 		}
 		if err != nil {
 			return err
@@ -148,7 +148,7 @@ func (h *handlers) scannerReplaceWristband(w http.ResponseWriter, r *http.Reques
 			return errors.New("Acara bukan milik organisasi ini")
 		}
 		if oldValidity != "ACTIVE" {
-			return fmt.Errorf("Hanya gelang berstatus ACTIVE yang dapat diganti (status saat ini: %s)", oldValidity)
+			return errors.New("Hanya tiket fisik aktif yang dapat diganti")
 		}
 
 		// Check new ticket
@@ -163,13 +163,13 @@ func (h *handlers) scannerReplaceWristband(w http.ResponseWriter, r *http.Reques
 			&newID, &newValidity, &newAccess,
 		)
 		if errors.Is(err, pgx.ErrNoRows) {
-			return fmt.Errorf("Gelang baru pengganti %s tidak ditemukan di acara ini", newCode)
+			return fmt.Errorf("Tiket fisik pengganti %s tidak ditemukan di acara ini", newCode)
 		}
 		if err != nil {
 			return err
 		}
 		if newValidity != "STOCK" {
-			return fmt.Errorf("Gelang baru pengganti %s sudah tidak berstatus STOCK (status: %s)", newCode, newValidity)
+			return fmt.Errorf("Tiket fisik pengganti %s tidak tersedia", newCode)
 		}
 
 		// Update old ticket to VOID
@@ -247,7 +247,7 @@ func (h *handlers) scannerReplaceWristband(w http.ResponseWriter, r *http.Reques
 
 		resp = replaceWristbandResp{
 			Result:     "REPLACE_OK",
-			Message:    "Pergantian gelang berhasil dilakukan",
+			Message:    "Tiket fisik berhasil diganti",
 			OldCode:    oldCode,
 			NewCode:    newCode,
 			AccessType: oldAccess,
@@ -418,7 +418,7 @@ func (h *handlers) scannerExportReconciliation(w http.ResponseWriter, r *http.Re
 	f.SetCellValue(sheet, "A3", "Tanggal Cetak: "+time.Now().Format("02 Jan 2006 15:04:05 WIB"))
 
 	// Headers
-	headers := []string{"No", "Kode Gelang", "Nomor Serial", "Tipe Akses", "Status Validitas", "Status Gerbang", "Ref Pesanan / OTS", "Nama Pembeli", "Waktu Aktivasi", "Petugas", "Waktu Masuk", "Waktu Keluar"}
+	headers := []string{"No", "Kode Tiket Fisik", "Nomor Serial", "Tipe Akses", "Status Validitas", "Status Gerbang", "Ref Pesanan / OTS", "Nama Pembeli", "Waktu Aktivasi", "Petugas", "Waktu Masuk", "Waktu Keluar"}
 	for i, h := range headers {
 		col, _ := excelize.ColumnNumberToName(i + 1)
 		f.SetCellValue(sheet, fmt.Sprintf("%s5", col), h)
