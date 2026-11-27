@@ -19,5 +19,6 @@ func Mount(r chi.Router, d deps.Deps) {
 	r.Get("/api/scanner/etickets", h.scannerEtickets)
 	r.Post("/api/scanner/supervisor/replace", h.scannerReplaceWristband)
 	r.Get("/api/scanner/reconciliation", h.scannerReconciliation)
+	r.Get("/api/scanner/recent-activity", h.scannerRecentActivity)
 	r.Get("/api/scanner/reconciliation/export", h.scannerExportReconciliation)
 }

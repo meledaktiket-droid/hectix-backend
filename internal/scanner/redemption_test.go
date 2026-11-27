@@ -193,8 +193,8 @@ func TestScannerRedemptionAndOTS(t *testing.T) {
 		expect(t, rec, 200, "")
 		res := decode(t, rec)
 		stats := res["stats"].(map[string]any)
-		if stats["totalRedeemed"] != float64(1) {
-			t.Fatalf("expected totalRedeemed=1, got %+v", stats)
+		if stats["totalSold"] != float64(4) || stats["totalRedeemed"] != float64(1) || stats["totalCapacity"] != float64(10) {
+			t.Fatalf("expected totalSold=4, totalRedeemed=1, totalCapacity=10, got %+v", stats)
 		}
 		items := res["etickets"].([]any)
 		if len(items) != 2 {
@@ -208,6 +208,20 @@ func TestScannerRedemptionAndOTS(t *testing.T) {
 			if row["orderId"] == "ord_red_wait" && row["redeemedQty"] != float64(0) {
 				t.Fatalf("expected redeemedQty=0 for ord_red_wait, got %v", row["redeemedQty"])
 			}
+		}
+		firstPage := f.do(t, "GET", "/api/scanner/etickets?eventId=ev_red1&limit=1", nil, vol)
+		expect(t, firstPage, 200, "")
+		firstPageData := decode(t, firstPage)
+		firstItems := firstPageData["etickets"].([]any)
+		if len(firstItems) != 1 || firstPageData["hasMore"] != true || firstPageData["nextOffset"] != float64(1) {
+			t.Fatalf("unexpected first e-ticket page: %+v", firstPageData)
+		}
+		secondPage := f.do(t, "GET", "/api/scanner/etickets?eventId=ev_red1&limit=1&offset=1", nil, vol)
+		expect(t, secondPage, 200, "")
+		secondPageData := decode(t, secondPage)
+		secondItems := secondPageData["etickets"].([]any)
+		if len(secondItems) != 1 || secondPageData["hasMore"] != false || firstItems[0].(map[string]any)["orderItemId"] == secondItems[0].(map[string]any)["orderItemId"] {
+			t.Fatalf("unexpected second e-ticket page: %+v", secondPageData)
 		}
 	})
 }

@@ -25,26 +25,26 @@ type gateReq struct {
 }
 
 type gateResp struct {
-	Result        string      `json:"result"`
-	Message       string      `json:"message"`
-	TicketCode    string      `json:"ticketCode"`
-	AccessType    string      `json:"accessType"`
-	State         string      `json:"state"`
-	EventID       string      `json:"eventId"`
-	EventName     string      `json:"eventName"`
-	SessionID     string      `json:"sessionId"`
-	SessionName   string      `json:"sessionName"`
-	ScannedAt     httpx.Time  `json:"scannedAt"`
-	ScannerID     string      `json:"scannerId"`
-	ScannerName   string      `json:"scannerName"`
-	GateLabel     string      `json:"gateLabel"`
-	EntryCount    int         `json:"entryCount"`
-	CurrentInside int         `json:"currentInside"`
-	UniqueEntered int         `json:"uniqueEntered"`
-	OrderID       *string     `json:"orderId,omitempty"`
-	OrderItemID   *string     `json:"orderItemId,omitempty"`
-	AttendeeName  *string     `json:"attendeeName,omitempty"`
-	OTSRef        *string     `json:"otsRef,omitempty"`
+	Result        string     `json:"result"`
+	Message       string     `json:"message"`
+	TicketCode    string     `json:"ticketCode"`
+	AccessType    string     `json:"accessType"`
+	State         string     `json:"state"`
+	EventID       string     `json:"eventId"`
+	EventName     string     `json:"eventName"`
+	SessionID     string     `json:"sessionId"`
+	SessionName   string     `json:"sessionName"`
+	ScannedAt     httpx.Time `json:"scannedAt"`
+	ScannerID     string     `json:"scannerId"`
+	ScannerName   string     `json:"scannerName"`
+	GateLabel     string     `json:"gateLabel"`
+	EntryCount    int        `json:"entryCount"`
+	CurrentInside int        `json:"currentInside"`
+	UniqueEntered int        `json:"uniqueEntered"`
+	OrderID       *string    `json:"orderId,omitempty"`
+	OrderItemID   *string    `json:"orderItemId,omitempty"`
+	AttendeeName  *string    `json:"attendeeName,omitempty"`
+	OTSRef        *string    `json:"otsRef,omitempty"`
 }
 
 func (h *handlers) resolveEventSession(ctx context.Context, db dbx.DB, eventID, requestedSessionID string) (sessionID, sessionName string, allowReentry bool, quotaLimit, currentInside, uniqueEntered int, err error) {
@@ -121,9 +121,9 @@ func (h *handlers) scannerGateIn(w http.ResponseWriter, r *http.Request) {
 	err := dbx.Tx(ctx, h.db, func(tx pgx.Tx) error {
 		var (
 			ptID, ptValidity, ptAssignment, ptAccessType string
-			ptEventID, ptOrgID, eventName               string
-			ptOrderID, ptOrderItemID, ptOTSRef          *string
-			ptSessionIDs                                []string
+			ptEventID, ptOrgID, eventName                string
+			ptOrderID, ptOrderItemID, ptOTSRef           *string
+			ptSessionIDs                                 []string
 		)
 		err := tx.QueryRow(ctx, `
 			select pt.id, pt.validity_status, pt.assignment_status, pt.access_type,
@@ -172,10 +172,10 @@ func (h *handlers) scannerGateIn(w http.ResponseWriter, r *http.Request) {
 
 		// Check ticket_session_usage
 		var (
-			uState                     string
-			uEntryCount                int
+			uState                      string
+			uEntryCount                 int
 			uFirstIn, uLastIn, uLastOut *time.Time
-			uLastActorID, uLastGate    *string
+			uLastActorID, uLastGate     *string
 		)
 		err = tx.QueryRow(ctx, `
 			select state, entry_count, first_in_at, last_in_at, last_out_at, last_actor_id, last_gate_label
@@ -338,9 +338,9 @@ func (h *handlers) scannerGateOut(w http.ResponseWriter, r *http.Request) {
 	err := dbx.Tx(ctx, h.db, func(tx pgx.Tx) error {
 		var (
 			ptID, ptValidity, ptAssignment, ptAccessType string
-			ptEventID, ptOrgID, eventName               string
-			ptOrderID, ptOrderItemID, ptOTSRef          *string
-			ptSessionIDs                                []string
+			ptEventID, ptOrgID, eventName                string
+			ptOrderID, ptOrderItemID, ptOTSRef           *string
+			ptSessionIDs                                 []string
 		)
 		err := tx.QueryRow(ctx, `
 			select pt.id, pt.validity_status, pt.assignment_status, pt.access_type,
@@ -525,6 +525,7 @@ func (h *handlers) scannerPhysicalTickets(w http.ResponseWriter, r *http.Request
 	eventID := strings.TrimSpace(r.URL.Query().Get("eventId"))
 	statusFilter := strings.TrimSpace(r.URL.Query().Get("status"))
 	q := strings.TrimSpace(r.URL.Query().Get("q"))
+	pageLimit, pageOffset := scannerPage(r)
 
 	if eventID != "" && eventID != "all" {
 		if _, ok := h.eventAccess(w, r, eventID); !ok {
@@ -638,7 +639,7 @@ func (h *handlers) scannerPhysicalTickets(w http.ResponseWriter, r *http.Request
 		left join "user" la on la.id = tsu.last_actor_id
 		where %s
 		order by pt.created_at desc, pt.id asc
-		limit 100`, listWhere)
+		limit %d offset %d`, listWhere, pageLimit+1, pageOffset)
 
 	rows, err := h.db.Query(ctx, listQuery, listArgs...)
 	if err != nil {
@@ -650,7 +651,7 @@ func (h *handlers) scannerPhysicalTickets(w http.ResponseWriter, r *http.Request
 	var tickets []physicalTicketRow
 	for rows.Next() {
 		var (
-			row                   physicalTicketRow
+			row                      physicalTicketRow
 			activatedAt, inAt, outAt *time.Time
 		)
 		if err := rows.Scan(
@@ -678,9 +679,20 @@ func (h *handlers) scannerPhysicalTickets(w http.ResponseWriter, r *http.Request
 	if tickets == nil {
 		tickets = []physicalTicketRow{}
 	}
+	hasMore := len(tickets) > pageLimit
+	if hasMore {
+		tickets = tickets[:pageLimit]
+	}
 
 	httpx.JSON(w, http.StatusOK, map[string]any{
 		"stats":   stats,
 		"tickets": tickets,
+		"hasMore": hasMore,
+		"nextOffset": func() any {
+			if hasMore {
+				return pageOffset + pageLimit
+			}
+			return nil
+		}(),
 	})
 }

@@ -75,9 +75,9 @@ func (h *handlers) scannerLookupEticket(w http.ResponseWriter, r *http.Request) 
 
 	var (
 		orderID, eventID, refNum, barcode, status string
-		total                                    int64
-		createdAt                                time.Time
-		buyerName, buyerEmail, eventName, orgID  string
+		total                                     int64
+		createdAt                                 time.Time
+		buyerName, buyerEmail, eventName, orgID   string
 	)
 	err := h.db.QueryRow(ctx, `
 		select o.id, o.event_id, o.reference_number, coalesce(o.barcode, ''), o.status, o.total, o.created_at,
@@ -262,9 +262,9 @@ func (h *handlers) scannerRedeem(w http.ResponseWriter, r *http.Request) {
 				continue
 			}
 			var (
-				itemQty      int
+				itemQty       int
 				redeemedSoFar int
-				voidedQty    int
+				voidedQty     int
 			)
 			err := tx.QueryRow(ctx, `
 				select oi.quantity, coalesce(oir.redeemed_qty, 0), coalesce(oir.voided_qty, 0)
@@ -556,6 +556,7 @@ func (h *handlers) scannerEtickets(w http.ResponseWriter, r *http.Request) {
 	eventID := strings.TrimSpace(r.URL.Query().Get("eventId"))
 	statusFilter := strings.TrimSpace(r.URL.Query().Get("status"))
 	q := strings.TrimSpace(r.URL.Query().Get("q"))
+	pageLimit, pageOffset := scannerPage(r)
 
 	if eventID != "" && eventID != "all" {
 		if _, ok := h.eventAccess(w, r, eventID); !ok {
@@ -584,14 +585,15 @@ func (h *handlers) scannerEtickets(w http.ResponseWriter, r *http.Request) {
 
 	baseWhere := strings.Join(condParts, " and ")
 
-	var totalRedeemed int
+	var totalSold, totalRedeemed int
 	_ = h.db.QueryRow(ctx, fmt.Sprintf(`
-		select coalesce(sum(coalesce(oir.redeemed_qty, 0)), 0)::int
+		select coalesce(sum(oi.quantity), 0)::int,
+		       coalesce(sum(coalesce(oir.redeemed_qty, 0)), 0)::int
 		from order_item oi
 		join "order" o on o.id = oi.order_id
 		join event e on e.id = o.event_id
 		left join order_item_redemption oir on oir.order_item_id = oi.id
-		where %s`, baseWhere), args...).Scan(&totalRedeemed)
+		where %s`, baseWhere), args...).Scan(&totalSold, &totalRedeemed)
 
 	listCondParts := append([]string{}, condParts...)
 	listArgs := append([]any{}, args...)
@@ -637,7 +639,7 @@ func (h *handlers) scannerEtickets(w http.ResponseWriter, r *http.Request) {
 		left join "user" act on act.id = sl.actor_id
 		where %s
 		order by o.created_at desc, oi.id asc
-		limit 100`, whereClause), listArgs...)
+		limit %d offset %d`, whereClause, pageLimit+1, pageOffset), listArgs...)
 	if err != nil {
 		serverError(w, "scanner etickets query", err)
 		return
@@ -665,6 +667,10 @@ func (h *handlers) scannerEtickets(w http.ResponseWriter, r *http.Request) {
 	if etickets == nil {
 		etickets = []redeemedEticketRow{}
 	}
+	hasMore := len(etickets) > pageLimit
+	if hasMore {
+		etickets = etickets[:pageLimit]
+	}
 
 	var totalCapacity int
 	if eventID != "" && eventID != "all" {
@@ -682,9 +688,17 @@ func (h *handlers) scannerEtickets(w http.ResponseWriter, r *http.Request) {
 
 	httpx.JSON(w, http.StatusOK, map[string]any{
 		"stats": map[string]any{
+			"totalSold":     totalSold,
 			"totalRedeemed": totalRedeemed,
 			"totalCapacity": totalCapacity,
 		},
 		"etickets": etickets,
+		"hasMore":  hasMore,
+		"nextOffset": func() any {
+			if hasMore {
+				return pageOffset + pageLimit
+			}
+			return nil
+		}(),
 	})
 }

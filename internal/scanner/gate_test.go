@@ -159,6 +159,20 @@ func TestScannerGateInAndOut(t *testing.T) {
 				t.Fatalf("expected lastActorName vol_gate, got %v", row["lastActorName"])
 			}
 		}
+		firstPage := f.do(t, "GET", "/api/scanner/physical-tickets?eventId=ev_gate1&limit=1", nil, vol)
+		expect(t, firstPage, 200, "")
+		firstPageData := decode(t, firstPage)
+		firstTickets := firstPageData["tickets"].([]any)
+		if len(firstTickets) != 1 || firstPageData["hasMore"] != true || firstPageData["nextOffset"] != float64(1) {
+			t.Fatalf("unexpected first physical ticket page: %+v", firstPageData)
+		}
+		secondPage := f.do(t, "GET", "/api/scanner/physical-tickets?eventId=ev_gate1&limit=1&offset=1", nil, vol)
+		expect(t, secondPage, 200, "")
+		secondPageData := decode(t, secondPage)
+		secondTickets := secondPageData["tickets"].([]any)
+		if len(secondTickets) != 1 || secondPageData["hasMore"] != false || firstTickets[0].(map[string]any)["id"] == secondTickets[0].(map[string]any)["id"] {
+			t.Fatalf("unexpected second physical ticket page: %+v", secondPageData)
+		}
 
 		// ACTIVE filter must exclude tickets that are already INSIDE
 		recActive := f.do(t, "GET", "/api/scanner/physical-tickets?eventId=ev_gate1&status=ACTIVE", nil, vol)
