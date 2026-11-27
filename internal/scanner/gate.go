@@ -290,6 +290,7 @@ func (h *handlers) scannerGateIn(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
+	h.dashboardEvents.publish(eventID)
 	httpx.JSON(w, http.StatusOK, resp)
 }
 
@@ -460,6 +461,7 @@ func (h *handlers) scannerGateOut(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
+	h.dashboardEvents.publish(eventID)
 	httpx.JSON(w, http.StatusOK, resp)
 }
 

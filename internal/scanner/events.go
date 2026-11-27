@@ -13,7 +13,8 @@ import (
 )
 
 type handlers struct {
-	db *pgxpool.Pool
+	db              *pgxpool.Pool
+	dashboardEvents *dashboardEventHub
 }
 
 type eventOption struct {

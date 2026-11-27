@@ -278,6 +278,7 @@ func (h *handlers) scannerReplaceWristband(w http.ResponseWriter, r *http.Reques
 		return
 	}
 
+	h.dashboardEvents.publish(eventID)
 	httpx.JSON(w, http.StatusOK, resp)
 }
 

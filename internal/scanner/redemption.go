@@ -392,6 +392,7 @@ func (h *handlers) scannerRedeem(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
+	h.dashboardEvents.publish(eventID)
 	httpx.JSON(w, http.StatusOK, respPayload)
 }
 
@@ -528,6 +529,7 @@ func (h *handlers) scannerOTS(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
+	h.dashboardEvents.publish(eventID)
 	httpx.JSON(w, http.StatusOK, respPayload)
 }
 
