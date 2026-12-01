@@ -8,12 +8,27 @@ import (
 )
 
 type recentActivity struct {
-	ID          string     `json:"id"`
-	Action      string     `json:"action"`
-	ActorName   string     `json:"actorName"`
-	SessionName string     `json:"sessionName"`
-	Message     string     `json:"message"`
-	CreatedAt   httpx.Time `json:"createdAt"`
+	ID                 string     `json:"id"`
+	Action             string     `json:"action"`
+	ActorName          string     `json:"actorName"`
+	SessionName        string     `json:"sessionName"`
+	Message            string     `json:"message"`
+	TicketReference    string     `json:"ticketReference,omitempty"`
+	OldTicketReference string     `json:"oldTicketReference,omitempty"`
+	NewTicketReference string     `json:"newTicketReference,omitempty"`
+	AffectedCount      int        `json:"affectedCount,omitempty"`
+	CreatedAt          httpx.Time `json:"createdAt"`
+}
+
+func maskActivityTicketReference(code string) string {
+	runes := []rune(strings.TrimSpace(code))
+	if len(runes) == 0 {
+		return ""
+	}
+	if len(runes) <= 4 {
+		return "••••"
+	}
+	return "••••" + string(runes[len(runes)-4:])
 }
 
 func (h *handlers) scannerRecentActivity(w http.ResponseWriter, r *http.Request) {
@@ -38,6 +53,14 @@ func (h *handlers) scannerRecentActivity(w http.ResponseWriter, r *http.Request)
 		       coalesce(u.name, u.email, 'Petugas'),
 		       coalesce(es.name, ''),
 		       coalesce(sl.response_payload->>'message', 'Aktivitas berhasil dicatat'),
+		       coalesce(sl.response_payload->>'ticketCode', ''),
+		       coalesce(sl.response_payload->>'oldCode', ''),
+		       coalesce(sl.response_payload->>'newCode', ''),
+		       coalesce(case sl.action
+		           when 'REDEEM' then nullif(sl.response_payload->>'redeemedCount', '')::int
+		           when 'OTS' then nullif(sl.response_payload->>'activatedCount', '')::int
+		           else 0
+		       end, 0),
 		       sl.created_at
 		from scan_ledger sl
 		join "user" u on u.id = sl.actor_id
@@ -55,10 +78,14 @@ func (h *handlers) scannerRecentActivity(w http.ResponseWriter, r *http.Request)
 	activities := make([]recentActivity, 0, 20)
 	for rows.Next() {
 		var item recentActivity
-		if err := rows.Scan(&item.ID, &item.Action, &item.ActorName, &item.SessionName, &item.Message, &item.CreatedAt); err != nil {
+		var ticketCode, oldCode, newCode string
+		if err := rows.Scan(&item.ID, &item.Action, &item.ActorName, &item.SessionName, &item.Message, &ticketCode, &oldCode, &newCode, &item.AffectedCount, &item.CreatedAt); err != nil {
 			serverError(w, "scan recent activity row", err)
 			return
 		}
+		item.TicketReference = maskActivityTicketReference(ticketCode)
+		item.OldTicketReference = maskActivityTicketReference(oldCode)
+		item.NewTicketReference = maskActivityTicketReference(newCode)
 		activities = append(activities, item)
 	}
 	if err := rows.Err(); err != nil {
